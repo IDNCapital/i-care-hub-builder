@@ -26,7 +26,7 @@
  * Le parrainage n'apparait sur aucune page publique (decision du 27/10).
  *
  * Lot SITE-ICARE-BOUSCAT-GRILLE-0212, decision de Nicolas du 02/12/2026 (mail a
- * Marie De Brem, contact@i-ca.re, Envoyes 516, 11:21 ; registre pilote edf65b49
+ * un praticien A, contact@i-ca.re, Envoyes 516, 11:21 ; registre pilote edf65b49
  * et 5416197c) : grille du 212 avenue de la Liberation Charles de Gaulle, sept
  * bureaux libres, loyers mensuels charges comprises dont 100 EUR de charges par
  * bureau, livraison de l'ensemble fin mars 2027 (31/03/2027). Bureau 3 loue (bail

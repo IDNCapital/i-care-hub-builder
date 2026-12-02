@@ -69,7 +69,7 @@ check("Le Bouscat : description et titres à jour (7 bureaux, 11,8 à 19,2 m², 
 });
 check("Le Bouscat : ni étage ni nom de bénéficiaire", () => {
   assert.ok(!/étage|etage|rez de chauss/i.test(bouscat));
-  assert.ok(!/Marine|Enfant|Cécile|Denis/.test(bouscat));
+  assert.ok(!/Bureau [47] réservé|praticien [AB]/.test(bouscat));
 });
 check("Toulouse garde « hors charges », sans mention propre", () => {
   assert.match(source, /MENTION_TEMPS_PLEIN = "loyer hors charges, non assujetti à la TVA"/);
