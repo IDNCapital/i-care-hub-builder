@@ -24,6 +24,17 @@
  *  7. professions : medical et paramedical au sens large, kinesitherapeutes
  *     compris.
  * Le parrainage n'apparait sur aucune page publique (decision du 27/10).
+ *
+ * Lot SITE-ICARE-BOUSCAT-GRILLE-0212, decision de Nicolas du 02/12/2026 (mail a
+ * Marie De Brem, contact@i-ca.re, Envoyes 516, 11:21 ; registre pilote edf65b49
+ * et 5416197c) : grille du 212 avenue de la Liberation Charles de Gaulle, sept
+ * bureaux libres, loyers mensuels charges comprises dont 100 EUR de charges par
+ * bureau, livraison de l'ensemble fin mars 2027 (31/03/2027). Bureau 3 loue (bail
+ * actif), Bureaux 4 et 7 reserves : ils ne sont plus proposes, et le nom des
+ * beneficiaires n'est jamais publie. Le Bouscat reste sans aucune mention d'etage
+ * (reponse 2 du 29/10/2026) : l'etage de certains bureaux n'est pas affiche. Seul
+ * Le Bouscat porte la mention « charges comprises (100 €), non assujetti à la TVA » (champ mentionLoyer ; la decision ne change que les charges, pas le regime de TVA) ;
+ * les autres sites gardent MENTION_TEMPS_PLEIN.
  */
 
 import { isPublicProjectOffer } from "@/lib/publicProjectOffer";
@@ -72,6 +83,9 @@ export interface ProfessionCible {
  * n'est pas disponible.
  */
 export const DATE_RELEVE_DISPONIBILITES = "2026-11-19";
+
+/** Mention de loyer des lots du Bouscat (decision de Nicolas du 02/12/2026) : 100 EUR de charges inclus par bureau. */
+export const MENTION_BOUSCAT_CHARGES_COMPRISES = "charges comprises (100 €), non assujetti à la TVA";
 
 /** Mention de loyer des lots a temps plein (reponse 1 de Nicolas, 29/10/2026). */
 export const MENTION_TEMPS_PLEIN = "loyer hors charges, non assujetti à la TVA";
@@ -131,6 +145,8 @@ export interface CabinetALouer {
   chapeau: string;
   /** Points cles visibles, repris des annonces relues. */
   pointsCles: string[];
+  /** Mention de loyer propre au site, quand elle differe de MENTION_TEMPS_PLEIN (Le Bouscat, 02/12/2026). */
+  mentionLoyer?: string;
   /** Phrase de disponibilite visible. */
   disponibilite: string;
   /** Mention de disponibilite commune a tous les lots du site, quand elle remplace les dates par lot. */
@@ -233,10 +249,10 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
     ville: "Le Bouscat",
     region: "bordeaux",
     projetSlug: "i-ca-re-le-bouscat",
-    titreAnnonce: "Bureaux de praticiens au Bouscat : 10 à 20 m², livraison fin mars 2027",
-    seoTitle: "Bureau de praticien à louer au Bouscat : 10 à 20 m², de 700 à 910 € | I-CA.RE",
+    titreAnnonce: "Bureaux de praticiens au Bouscat : 11,8 à 19,2 m², livraison fin mars 2027",
+    seoTitle: "Bureau de praticien à louer au Bouscat : 11,8 à 19,2 m², de 700 à 900 € | I-CA.RE",
     seoDescription:
-      "Neuf bureaux de praticien à louer au 212 avenue de la Libération Charles de Gaulle, Le Bouscat : 10,4 à 19,8 m², de 700 à 910 € par mois hors charges, livraison fin mars 2027.",
+      "Sept bureaux de praticien à louer au 212 avenue de la Libération Charles de Gaulle, Le Bouscat : 11,8 à 19,2 m², de 700 à 900 € par mois charges comprises (100 €), livraison fin mars 2027.",
     chapeau:
       "I-CA.RE aménage un nouveau lieu de santé et de bien être au 212 avenue de la Libération Charles de Gaulle, 33110 Le Bouscat.",
     pointsCles: [
@@ -246,27 +262,25 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
       "Visite sur rendez vous.",
     ],
     // Reponse 2 de Nicolas du 29/10/2026 : livraison de l'ensemble fin mars 2027 (remplace les dates par bureau).
-    disponibilite: "Neuf bureaux libres. Livraison de l'ensemble fin mars 2027.",
+    mentionLoyer: MENTION_BOUSCAT_CHARGES_COMPRISES,
+    disponibilite: "Sept bureaux libres. Livraison de l'ensemble fin mars 2027.",
     disponibiliteLots: "Livraison fin mars 2027",
     lots: [
+      // Grille du 02/12/2026 (decision de Nicolas). Bureau 3 (loue), Bureaux 4 et 7 (reserves) retires.
       // project_units c4e112ad-b906-4e05-840c-48f08ddee506
-      { libelle: "Bureau 1", surfaceM2: 13, loyerMensuelEur: 800, statut: "libre" },
+      { libelle: "Bureau 1", surfaceM2: 15.7, loyerMensuelEur: 850, statut: "libre" },
       // project_units 55ae5e02-dec4-4c5c-900a-12f544befd98
-      { libelle: "Bureau 2", surfaceM2: 14.3, loyerMensuelEur: 850, statut: "libre" },
-      // project_units 798dc0fe-5f55-48c8-951d-24109f8dc7c7
-      { libelle: "Bureau 4", surfaceM2: 11, loyerMensuelEur: 770, statut: "libre" },
+      { libelle: "Bureau 2", surfaceM2: 14.4, loyerMensuelEur: 800, statut: "libre" },
       // project_units bf4bbb91-89f9-45a8-ae9c-3896054ab58b
-      { libelle: "Bureau 5", surfaceM2: 10.4, loyerMensuelEur: 770, statut: "libre" },
+      { libelle: "Bureau 5", surfaceM2: 15.5, loyerMensuelEur: 850, statut: "libre" },
       // project_units 832bade5-6455-4678-bf3c-f5c4c67dcf49
-      { libelle: "Bureau 6", surfaceM2: 10.8, loyerMensuelEur: 700, statut: "libre" },
-      // project_units 541181e9-1e2e-4d1e-a420-d730ba72f827
-      { libelle: "Bureau 7", surfaceM2: 14.2, loyerMensuelEur: 790, statut: "libre" },
+      { libelle: "Bureau 6", surfaceM2: 13.2, loyerMensuelEur: 750, statut: "libre" },
       // project_units b0c55436-73df-4e82-8dc3-3e3b1f21d33c
-      { libelle: "Bureau 8", surfaceM2: 11.9, loyerMensuelEur: 730, statut: "libre" },
+      { libelle: "Bureau 8", surfaceM2: 11.8, loyerMensuelEur: 700, statut: "libre" },
       // project_units 8f6b66c4-0ab0-49f7-bda4-f56f973d36f5
-      { libelle: "Bureau 9", surfaceM2: 11.9, loyerMensuelEur: 730, statut: "libre" },
+      { libelle: "Bureau 9", surfaceM2: 11.9, loyerMensuelEur: 700, statut: "libre" },
       // project_units 2914ea33-3ce7-483f-824e-36ffeb02f4b9
-      { libelle: "Bureau 10", surfaceM2: 19.8, loyerMensuelEur: 910, statut: "libre" },
+      { libelle: "Bureau 10", surfaceM2: 19.2, loyerMensuelEur: 900, statut: "libre" },
     ],
     professions: PROFESSIONS_ANNONCE,
     visuels: visuelsDepuisDepot("i-ca-re-le-bouscat", (src, i) => ({
@@ -375,6 +389,11 @@ export function cabinetALouerParSlug(slug: string | undefined): CabinetALouer | 
   return CABINETS_A_LOUER.find((c) => c.slug === slug);
 }
 
+/** Mention de loyer des lots d'un site : celle du site si elle existe, sinon celle du temps plein. */
+export function mentionLoyerCabinet(c: CabinetALouer): string {
+  return c.mentionLoyer ?? MENTION_TEMPS_PLEIN;
+}
+
 export function cheminCabinetALouer(c: CabinetALouer): string {
   return `/cabinet-a-louer/${c.slug}`;
 }
@@ -443,7 +462,7 @@ export function resumeOffre(c: CabinetALouer): string {
   }
   parties.push(
     (f.loyerMin === f.loyerMax ? formatLoyer(f.loyerMin) : `de ${nf(f.loyerMin)} à ${formatLoyer(f.loyerMax)}`) +
-      ` (${MENTION_TEMPS_PLEIN})`,
+      ` (${mentionLoyerCabinet(c)})`,
   );
   const texte = parties.join(", ");
   return texte.charAt(0).toUpperCase() + texte.slice(1);
