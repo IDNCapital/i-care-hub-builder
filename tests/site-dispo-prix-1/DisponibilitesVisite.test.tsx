@@ -99,7 +99,7 @@ describe("lieux affiches (filtre des projets clos)", () => {
     expect(listes).toHaveLength(2);
     const attendus = lieuxAccueil().reduce((n, c) => n + c.lots.length, 0);
     expect(listes.reduce((n, l) => n + within(l).getAllByRole("listitem").length, 0)).toBe(attendus);
-    expect(attendus).toBe(9 + 4);
+    expect(attendus).toBe(7 + 4);
     expect(texte(document.body)).not.toMatch(/floirac/i);
   });
 });
@@ -109,8 +109,10 @@ describe("prix affiches", () => {
     monter();
     expect(screen.queryByRole("article", { name: /Chartrons/ })).toBeNull();
     const bouscat = texte(screen.getByRole("article", { name: /Le Bouscat/ }));
-    for (const p of ["800", "850", "770", "700", "790", "730", "910"]) expect(bouscat).toContain(`${p} € par mois`);
+    for (const p of ["850", "800", "750", "700", "900"]) expect(bouscat).toContain(`${p} € par mois`);
     expect(bouscat).toContain("Livraison fin mars 2027");
+    expect(bouscat).toContain("charges comprises (100 €), non assujetti à la TVA");
+    expect(bouscat).not.toContain("hors charges");
     const toulouse = texte(screen.getByRole("article", { name: /Toulouse Capitole/ }));
     expect(toulouse).toContain("Disponible le 01/03/2027");
     expect(toulouse).toContain("loyer hors charges, non assujetti à la TVA");
@@ -121,12 +123,12 @@ describe("prix affiches", () => {
     expect(page).toContain("charges comprises");
   });
 
-  it("P3 releves du 19/11/2026 : Le Bouscat 9 bureaux de 700 a 910, Toulouse 4 cabinets de 700 a 800", () => {
+  it("P3 grille du 02/12/2026 : Le Bouscat 7 bureaux de 700 a 900, Toulouse 4 cabinets de 700 a 800", () => {
     const par = (slug: string) => lieuxAccueil().find((c) => c.slug === slug)!;
     expect(par("le-bouscat").lots.map((l) => l.libelle)).toEqual(
-      ["Bureau 1", "Bureau 2", "Bureau 4", "Bureau 5", "Bureau 6", "Bureau 7", "Bureau 8", "Bureau 9", "Bureau 10"],
+      ["Bureau 1", "Bureau 2", "Bureau 5", "Bureau 6", "Bureau 8", "Bureau 9", "Bureau 10"],
     );
-    expect(par("le-bouscat").lots.map((l) => l.loyerMensuelEur)).toEqual([800, 850, 770, 770, 700, 790, 730, 730, 910]);
+    expect(par("le-bouscat").lots.map((l) => l.loyerMensuelEur)).toEqual([850, 800, 850, 750, 700, 700, 900]);
     expect(par("toulouse-capitole").lots.map((l) => [l.libelle, l.loyerMensuelEur])).toEqual(
       [["Cabinet 1", 800], ["Cabinet 2", 700], ["Cabinet 4", 750], ["Cabinet 5", 750]],
     );

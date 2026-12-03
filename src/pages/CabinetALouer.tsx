@@ -12,7 +12,7 @@ import { pageUrl } from "@/lib/siteUrl";
 import {
   GRILLE_TEMPS_PARTIEL,
   MENTION_TEMPS_PARTIEL,
-  MENTION_TEMPS_PLEIN,
+  mentionLoyerCabinet,
   cabinetALouerParSlug,
   cheminCabinetALouer,
   deProfession,
@@ -43,7 +43,7 @@ function jsonLd(c: Cabinet, chemin: string) {
     const surface = surfaceLot(l);
     const offre: Record<string, unknown> = {
       "@type": "Offer",
-      name: `${l.nombre ? `${l.nombre} cabinets` : l.libelle}${surface ? `, ${surface}` : ""}, ${MENTION_TEMPS_PLEIN}`,
+      name: `${l.nombre ? `${l.nombre} cabinets` : l.libelle}${surface ? `, ${surface}` : ""}, ${mentionLoyerCabinet(c)}`,
       price: l.loyerMensuelEur,
       priceCurrency: "EUR",
       priceSpecification: {
@@ -193,7 +193,7 @@ export default function CabinetALouer() {
                   {l.nombre ? `${l.nombre} cabinets` : l.libelle}
                 </h3>
                 <p className="text-2xl font-bold">{formatLoyer(l.loyerMensuelEur)}</p>
-                <p className="text-xs text-muted-foreground mb-2">{MENTION_TEMPS_PLEIN}</p>
+                <p className="text-xs text-muted-foreground mb-2">{mentionLoyerCabinet(c)}</p>
                 {surfaceLot(l) && (
                   <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                     <Ruler className="w-4 h-4" aria-hidden="true" /> {surfaceLot(l)}

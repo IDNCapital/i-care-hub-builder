@@ -21,7 +21,7 @@ import {
   DATE_RELEVE_DISPONIBILITES,
   GRILLE_TEMPS_PARTIEL,
   MENTION_TEMPS_PARTIEL,
-  MENTION_TEMPS_PLEIN,
+  mentionLoyerCabinet,
   cheminCabinetALouer,
   formatDate,
   formatLoyer,
@@ -74,7 +74,7 @@ function CarteLieu({ c, onVisite }: { c: CabinetALouer; onVisite: (slug: string)
         <span>{c.disponibilite}</span>
       </p>
       <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">
-        À temps plein, {MENTION_TEMPS_PLEIN}
+        À temps plein, {mentionLoyerCabinet(c)}
       </p>
       <ul className="divide-y divide-border border-y border-border mb-4" aria-label={`Cabinets disponibles, ${c.nomCourt}`}>
         {c.lots.map((l) => {
