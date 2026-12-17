@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@6.9.16";
 import { verifierAcceptationInstallation } from "../_shared/installationDeliveryReceipt.ts";
-import { buildInternalRecipients } from "../_shared/notificationRecipients.ts";
+import { internalRecipients } from "../_shared/notificationRecipients.ts";
 
 // ─────────────────────────────────────────────────────────────────────
 // submit-demande-installation
@@ -378,7 +378,7 @@ Deno.serve(async (req) => {
       }
 
       // ── Email 2 : notification équipe interne
-      const internalEmail = Deno.env.get("INTERNAL_NOTIFICATION_EMAIL") ?? mailFromEmail;
+      const destinataires = internalRecipients();
       const adminUrl = `https://i-ca.re/admin/demandes-installation?id=${demandeId}`;
       const sourceLink = cleanSource
         ? `<a href="https://i-ca.re${escapeHtml(cleanSource)}" style="color:#2563eb;">${escapeHtml(cleanSource)}</a>`
@@ -408,7 +408,6 @@ Deno.serve(async (req) => {
 </div>
 </body></html>`;
       try {
-        const destinataires = buildInternalRecipients(internalEmail, mailFromEmail);
         const recu = await transporter.sendMail({
           from: `"${mailFromName}" <${mailFromEmail}>`,
           ...destinataires,
@@ -425,11 +424,11 @@ Deno.serve(async (req) => {
         await auditEmailFailed(supabase, "échec envoi notification interne installation", {
           error_message: scrubPii(errMsg).slice(0, 500),
           demande_id: demandeId,
-          recipient: maskEmail(internalEmail),
+          recipient: maskEmail(destinataires.to),
           stage: "notification",
         });
         try {
-          await notifyIdnOs(supabase, "submit-demande-installation", "email_failed", "demandes_installation", demandeId, { stage: "notification", error_message: scrubPii(errMsg).slice(0, 300), recipient: maskEmail(internalEmail) });
+          await notifyIdnOs(supabase, "submit-demande-installation", "email_failed", "demandes_installation", demandeId, { stage: "notification", error_message: scrubPii(errMsg).slice(0, 300), recipient: maskEmail(destinataires.to) });
         } catch (_) { /* swallow */ }
       }
     }

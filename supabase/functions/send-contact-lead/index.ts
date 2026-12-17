@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@6.9.16";
+import { internalRecipients } from "../_shared/notificationRecipients.ts";
 
 // ═══ IDN OS Webhook — IC-05 added 2026-05-03 ═══
 // See docs/icare-connect/snapshot-pre-icare-connect-2026-05.md for rollback
@@ -311,8 +312,7 @@ Deno.serve(async (req) => {
     try {
       await transporter.sendMail({
         from: `"${mailFromName}" <${mailFromEmail}>`,
-        to: mailFromEmail,
-        cc: "n.idelot@idn-capital.fr",
+        ...internalRecipients(),
         replyTo: `"${displayName}" <${cleanEmail}>`,
         subject: notifSubject,
         html: notifHtml,
@@ -325,7 +325,7 @@ Deno.serve(async (req) => {
       await auditEmailFailed(supabase, "échec envoi notification interne (contact)", {
         error_message: errMsg.slice(0, 500),
         lead_id: leadId,
-        recipient: maskEmail(mailFromEmail),
+        recipient: maskEmail(internalRecipients().to),
         stage: "notification",
       });
     }
