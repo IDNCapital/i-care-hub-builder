@@ -39,7 +39,7 @@ export function openingForecastLabel(dateStr: string | null | undefined): string
  * quarterLabel/openingForecastLabel.
  */
 const CENTRES_ARCHIVES: StaticCentre[] = [
-  { id: "chartrons", name: "Chartrons", address: "20 cours Saint Louis, 33300 Bordeaux", status: "available", slug: "i-ca-re-chartrons", region: "bordeaux", availabilityLabel: "Cabinet 5 disponible à temps plein ; jours à temps partiel encore libres, sur demande", availabilityLabelEn: "Room 5 available full time; some part time days still free, on request" },
+  { id: "chartrons", name: "Chartrons", address: "20 cours Saint Louis, 33300 Bordeaux", status: "available", slug: "i-ca-re-chartrons", region: "bordeaux", availabilityLabel: "Jours encore libres, sur demande", availabilityLabelEn: "Days still free, on request" },
   { id: "jardin-public", name: "Jardin Public", address: "38 cours du Maréchal Foch, 33000 Bordeaux", status: "full", slug: "i-ca-re-jardin-public", region: "bordeaux" },
   { id: "nansouty", name: "Nansouty", address: "106 bis rue Bertrand de Goth, 33800 Bordeaux", status: "full", slug: "i-ca-re-nansouty", region: "bordeaux" },
   { id: "pey-berland", name: "Pey-Berland", address: "6 rue Père Louis de Jabrun, 33000 Bordeaux", status: "full", slug: "i-ca-re-pey-berland", region: "bordeaux" },

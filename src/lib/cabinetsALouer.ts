@@ -209,10 +209,10 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
     // (section 2) ; le cabinet 1 n'est plus propose a temps plein (projet de bail
     // a temps partiel Largeau, mardi et mercredi des le 01/01/2027, leases 7624fefb,
     // decisions de Nicolas du 29/10/2026 16:5x et du 30/10/2026 15:41).
-    titreAnnonce: "Cabinet de praticien à louer aux Chartrons, Bordeaux : 13,1 m² à temps plein, ou temps partiel dès 190 € par mois",
-    seoTitle: "Cabinet à louer aux Chartrons, Bordeaux : 13,1 m², 790 € par mois | I-CA.RE",
+    titreAnnonce: "Cabinets de praticiens aux Chartrons, Bordeaux : temps partiel dès 190 € par mois, aucun cabinet à temps plein disponible",
+    seoTitle: "Cabinet à temps partiel aux Chartrons, Bordeaux : dès 190 € par mois | I-CA.RE",
     seoDescription:
-      "Un cabinet de 13,1 m² à temps plein au 20 cours Saint Louis, Bordeaux Chartrons, 790 € par mois hors charges, ou temps partiel dès 190 € charges comprises. Visite sur rendez vous.",
+      "Lieu partagé au 20 cours Saint Louis, Bordeaux Chartrons : aucun cabinet à temps plein disponible au 30/12/2026, formules à temps partiel dès 190 € par mois charges comprises. Visite sur rendez vous.",
     chapeau:
       "I-CA.RE ouvre aux praticiens indépendants un lieu partagé au 20 cours Saint Louis, 33300 Bordeaux, dans le quartier des Chartrons.",
     pointsCles: [
@@ -220,15 +220,12 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
       "Vous exercez dans un cadre professionnel, aux côtés d'autres praticiens, sans investir dans un local.",
       "Visite sur rendez vous.",
     ],
-    // Releve du 30/12/2026 : Cabinets 1 a 4 occupes. Le bail « À signer » du Cabinet 5 est
-    // annule en base depuis le 15/12/2026 et le lot est « libre » : il est de nouveau
-    // propose a temps plein, et le lieu revient sur l'accueil.
+    // Releve du 30/12/2026 : aucun lot propose a temps plein (decision du 30/12/2026). Le
+    // lieu garde sa page et n'apparait pas sur l'accueil (lieuxAccueil ecarte les lieux
+    // sans lot).
     disponibilite:
-      "Un cabinet libre à temps plein. Des jours à temps partiel restent libres : demandez une visite pour connaître les disponibilités.",
-    lots: [
-      // project_units e448d816-f9ce-4467-ada8-76086e467798
-      { libelle: "Cabinet 5", surfaceM2: 13.1, loyerMensuelEur: 790, statut: "libre" },
-    ],
+      "Aucun cabinet à temps plein disponible au 30/12/2026. Des jours à temps partiel restent libres : demandez une visite pour connaître les disponibilités.",
+    lots: [],
     professions: PROFESSIONS_ANNONCE,
     // Photos reelles prises a la livraison (12/10/2026, commentaire de src/lib/projectImages.ts) et plan.
     visuels: visuelsDepuisDepot("i-ca-re-chartrons", (src, i) => ({

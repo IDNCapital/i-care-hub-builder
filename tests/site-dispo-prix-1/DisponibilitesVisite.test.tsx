@@ -80,8 +80,8 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("lieux affiches (filtre des projets clos)", () => {
-  it("D1 garde Chartrons, Le Bouscat et Toulouse Capitole, pas Floirac", () => {
-    expect(lieuxAccueil().map((c) => c.slug)).toEqual(["bordeaux-chartrons", "le-bouscat", "toulouse-capitole"]);
+  it("D1 garde Le Bouscat et Toulouse Capitole, ni Chartrons (aucun lot libre au releve) ni Floirac", () => {
+    expect(lieuxAccueil().map((c) => c.slug)).toEqual(["le-bouscat", "toulouse-capitole"]);
     expect(CABINETS_A_LOUER.map((c) => c.slug)).toContain("bordeaux-chartrons");
     expect(lieuxAccueil().some((c) => /floirac/i.test(c.slug + c.projetSlug + c.nom))).toBe(false);
   });
@@ -96,10 +96,10 @@ describe("lieux affiches (filtre des projets clos)", () => {
   it("D3 conservation : cabinets rendus = lots des lieux publics, aucun mot Floirac dans la section", () => {
     monter();
     const listes = screen.getAllByRole("list", { name: /^Cabinets disponibles/ });
-    expect(listes).toHaveLength(3);
+    expect(listes).toHaveLength(2);
     const attendus = lieuxAccueil().reduce((n, c) => n + c.lots.length, 0);
     expect(listes.reduce((n, l) => n + within(l).getAllByRole("listitem").length, 0)).toBe(attendus);
-    expect(attendus).toBe(1 + 7 + 4);
+    expect(attendus).toBe(7 + 4);
     expect(texte(document.body)).not.toMatch(/floirac/i);
   });
 });
@@ -107,10 +107,7 @@ describe("lieux affiches (filtre des projets clos)", () => {
 describe("prix affiches", () => {
   it("P1 chaque lot porte son loyer propre hors charges, la grille a temps partiel est 190, 340, 460", () => {
     monter();
-    const chartrons = texte(screen.getByRole("article", { name: /Chartrons/ }));
-    expect(chartrons).toContain("790 € par mois");
-    expect(chartrons).toContain("loyer hors charges, non assujetti à la TVA");
-    for (const n of [1, 2, 3, 4]) expect(chartrons).not.toContain(`Cabinet ${n}`);
+    expect(screen.queryByRole("article", { name: /Chartrons/ })).toBeNull();
     const bouscat = texte(screen.getByRole("article", { name: /Le Bouscat/ }));
     for (const p of ["850", "800", "750", "700", "900"]) expect(bouscat).toContain(`${p} € par mois`);
     expect(bouscat).toContain("Livraison fin mars 2027");
@@ -143,11 +140,11 @@ describe("prix affiches", () => {
     expect(texte(document.getElementById("disponibilites"))).toContain("Disponibilités relevées le 30/12/2026");
   });
 
-  it("P5 Chartrons : Cabinet 5 seul a temps plein (bail annule le 15/12/2026) ; un lieu sans lot garde un resume sans prix", () => {
+  it("P5 Chartrons : aucun lot a temps plein, resume sans prix ni infini", () => {
     const chartrons = CABINETS_A_LOUER.find((c) => c.slug === "bordeaux-chartrons")!;
-    expect(chartrons.lots.map((l) => [l.libelle, l.surfaceM2, l.loyerMensuelEur])).toEqual([["Cabinet 5", 13.1, 790]]);
-    expect(JSON.stringify(chartrons)).not.toMatch(/ucun cabinet à temps plein/);
-    expect(resumeOffre({ ...chartrons, lots: [] })).toBe("Aucun cabinet à temps plein disponible");
+    expect(chartrons.lots).toEqual([]);
+    expect(resumeOffre(chartrons)).toBe("Aucun cabinet à temps plein disponible");
+    expect(JSON.stringify(chartrons)).not.toMatch(/790|Infinity/);
   });
 
   it("P2 aucun lieu public : la section ne s'affiche pas", () => {
