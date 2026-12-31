@@ -19,31 +19,58 @@ const accordees = new Set(colonnes(/grant select \(([^)]+)\)/.exec(sql)[1]));
 const fichiers = (dossier) => readdirSync(join(racine, dossier), { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? fichiers(`${dossier}/${e.name}`) : /\.(tsx?|mjs|js)$/.test(e.name) ? [`${dossier}/${e.name}`] : []);
 
-test("chaque lecture publique ne demande que des colonnes accordées", () => {
+// Lecteur hors de ce dépôt : la synchronisation quotidienne du back-office, avec la clé publique.
+const SYNCHRONISATION = [
+  "id", "slug", "prenom", "nom", "profession", "cabinet_slug", "specialites", "problematiques", "photo_url", "lien_rdv",
+  "bio_courte", "bio_longue", "google_place_id", "statut_validation", "actif", "date_validation",
+];
+
+// Rend les colonnes demandées par chaque lecture, ou lève si une lecture n'est pas comprise.
+function lectures(f, code) {
   const vues = [];
-  for (const f of [...fichiers("src"), ...fichiers("scripts")]) {
-    const code = lire(f);
-    for (const m of code.matchAll(/\.from\(\s*["'`]praticiens["'`]\s*\)([\s\S]*?);/g)) {
-      const appel = m[1];
-      const demande = /\.select\(\s*(?:["'`]([^"'`]*)["'`]|(\w+))/.exec(appel);
-      assert.ok(demande, `${f} : lecture sans liste de colonnes`);
-      const liste = demande[1] ?? new RegExp(`const ${demande[2]}\\s*=\\s*["'\`]([^"'\`]+)`).exec(code)?.[1];
-      assert.ok(liste, `${f} : liste ${demande[2]} introuvable`);
-      const filtres = [...appel.matchAll(/\.(?:eq|neq|in|not|is|order|or|ilike|contains|overlaps)\(\s*["'`](\w+)/g)].map((x) => x[1]);
-      vues.push([f, [...colonnes(liste), ...filtres]]);
-    }
-    for (const m of code.matchAll(/\/rest\/v1\/praticiens`([\s\S]*?);/g)) {
-      const demande = /\?select=([\w,*]+)/.exec(m[1]);
-      assert.ok(demande, `${f} : lecture sans liste de colonnes`);
-      const filtres = [...m[1].matchAll(/&(\w+)=(?:eq|in|is)\./g)].map((x) => x[1]);
-      const tri = /&order=(\w+)/.exec(m[1])?.[1];
-      vues.push([f, [...colonnes(demande[1]), ...filtres, ...(tri ? [tri] : [])]]);
+  for (const m of code.matchAll(/\.from\(\s*["'`]praticiens["'`]\s*\)([\s\S]*?);/g)) {
+    const demande = /\.select\(\s*(?:["'`]([^"'`]*)["'`]|(\w+))/.exec(m[1]);
+    assert.ok(demande, `${f} : lecture sans liste de colonnes`);
+    const liste = demande[1] ?? new RegExp(`const ${demande[2]}\\s*=\\s*["'\`]([^"'\`]+)`).exec(code)?.[1];
+    assert.ok(liste, `${f} : liste ${demande[2]} introuvable`);
+    assert.doesNotMatch(m[1], /\.match\(/, `${f} : filtre à relire`);
+    const filtres = [...m[1].matchAll(/\.(?!select\b)(\w+)\(\s*["'`]([^"'`]+)["'`]/g)]
+      .flatMap(([, nom, arg]) => nom === "or" ? [...arg.matchAll(/(?:^|[,(])(\w+)\./g)].map((x) => x[1]) : [arg]);
+    vues.push([...colonnes(liste), ...filtres]);
+  }
+  for (const m of code.matchAll(/\/rest\/v1\/praticiens`([\s\S]*?);/g)) {
+    const demande = /\?select=([^&`]+)/.exec(m[1]);
+    assert.ok(demande, `${f} : lecture sans liste de colonnes`);
+    const filtres = [...m[1].matchAll(/&(\w+)=([^&`]+)/g)]
+      .flatMap(([, nom, valeur]) => nom === "order" ? valeur.split(",").map((c) => c.split(".")[0]) : nom === "limit" || nom === "offset" ? [] : [nom]);
+    vues.push([...colonnes(demande[1]), ...filtres]);
+  }
+  // Toute autre forme (table passée par variable, conversion de type, jointure) doit être relue à la main.
+  const mentions = code.match(/["'`]praticiens["'`]|\/rest\/v1\/praticiens|\bpraticiens(?:![\w]+)?\s*\([\w,*\s]+\)/g) ?? [];
+  assert.equal(mentions.length, vues.length, `${f} : lecture de praticiens non comprise`);
+  return vues;
+}
+const refusees = (vues) => vues.flat().filter((c) => !accordees.has(c));
+
+test("chaque lecture publique ne demande que des colonnes accordées", () => {
+  const trouvees = [];
+  for (const f of [...fichiers("src"), ...fichiers("scripts")].filter((f) => !f.endsWith("integrations/supabase/types.ts"))) {
+    for (const vue of lectures(f, lire(f))) {
+      trouvees.push(f);
+      assert.deepEqual(refusees([vue]), [], f);
     }
   }
-  assert.equal(vues.length, 5, `lectures trouvées : ${vues.map(([f]) => f).join(", ")}`);
-  for (const [f, demandees] of vues) {
-    for (const c of demandees) assert.ok(accordees.has(c), `${f} lit ${c}, non accordée`);
-  }
+  assert.equal(trouvees.length, 5, trouvees.join(", "));
+  assert.deepEqual(refusees([SYNCHRONISATION]), []);
+});
+
+test("une lecture non accordée ou non comprise est vue", () => {
+  const src = (suite) => `supabase.from("praticiens").select("slug")${suite};`;
+  for (const suite of ['.filter("notes_internes", "is", null)', '.gt("date_envoi_preview", 1)', '.or("slug.eq.a,preview_token.eq.b")', '.order("nom").order("genre")'])
+    assert.equal(refusees(lectures("x", src(suite))).length, 1, suite);
+  assert.equal(refusees(lectures("x", "`${b}/rest/v1/praticiens` + `?select=slug` + `&genre=gt.a&order=nom.asc,notes_internes.desc`;")).length, 2);
+  for (const code of [src(".match({ genre: 1 })"), 'supabase.from("praticiens" as never).select("*");', 'const t = "praticiens";', 'supabase.from("projets").select("slug, praticiens(notes_internes)");'])
+    assert.throws(() => lectures("x", code), code);
 });
 
 const base = "/usr/lib/postgresql";
@@ -98,12 +125,14 @@ test("la base refuse la note et le jeton, avant et après", { skip: process.env.
     for (let passage = 0; passage < 2; passage++) {
       ok(sql);
       for (const role of ["anon", "authenticated"]) {
-        for (const c of ["notes_internes", "preview_token", "tags_extraction_log", "date_validation", "*"]) refuse(role, `select ${c} from public.praticiens`);
+        for (const c of ["notes_internes", "preview_token", "tags_extraction_log", "date_envoi_preview", "*"]) refuse(role, `select ${c} from public.praticiens`);
         refuse(role, "select slug from public.praticiens where notes_internes is not null");
         refuse(role, "select p from public.praticiens p");
         const lue = sous(role, publique);
         assert.equal(lue.status, 0, lue.stderr);
         assert.match(lue.stdout, /alice-essai/);
+        const synchro = sous(role, `select ${SYNCHRONISATION.join(", ")} from public.praticiens where statut_validation = 'validee' and actif order by id`);
+        assert.equal(synchro.status, 0, synchro.stderr);
         assert.equal(sous(role, "select count(*) from public.praticiens where statut_validation = 'validee' and actif").stdout.trim(), "1");
         assert.equal(sous(role, apercu).stdout.trim(), "benoit-essai|vide|jeton-b");
         assert.equal(sous(role, "select count(*) from public.get_praticien_preview('benoit-essai', 'faux')").stdout.trim(), "0");

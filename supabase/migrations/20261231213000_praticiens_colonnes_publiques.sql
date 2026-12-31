@@ -1,4 +1,5 @@
--- Lecture publique de praticiens limitée aux colonnes que le site affiche.
+-- Lecture publique de praticiens limitée aux colonnes que le site affiche,
+-- plus date_validation, lue par la synchronisation quotidienne du back-office.
 -- Les politiques de lignes sont inchangées, service_role garde tous ses droits.
 -- Une colonne ajoutée plus tard n'est pas publique tant qu'elle n'est pas nommée ici.
 begin;
@@ -11,7 +12,7 @@ grant select (
   specialites, specialites_derivees,
   problematiques, problematiques_derivees, problematiques_manuelles,
   publics_derives, bio_courte, bio_longue, photo_url, lien_rdv, google_place_id,
-  statut_validation, actif, updated_at
+  statut_validation, date_validation, actif, updated_at
 ) on table public.praticiens to anon, authenticated;
 
 -- L'aperçu garde sa forme, sans la note.
