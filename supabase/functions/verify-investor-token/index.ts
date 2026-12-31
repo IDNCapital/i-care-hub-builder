@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@6.9.16";
+import { internalRecipients } from "../_shared/notificationRecipients.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,8 +29,6 @@ const PROFILE_LABELS: Record<string, string> = {
   banque: "Banque / Établissement financier",
   autre: "Autre",
 };
-
-const NOTIFICATION_TO = "n.idelot@idn-capital.fr";
 
 async function sendInternalNotification(lead: Record<string, unknown>) {
   try {
@@ -101,13 +100,13 @@ async function sendInternalNotification(lead: Record<string, unknown>) {
 
     await transporter.sendMail({
       from: `"${mailFromName}" <${mailFromEmail}>`,
-      to: NOTIFICATION_TO,
+      ...internalRecipients(),
       subject: "[I-CA.RE] Nouvel investisseur qualifié (email vérifié)",
       text: textBody,
       html: htmlBody,
     });
 
-    console.log("Internal notification sent to", NOTIFICATION_TO);
+    console.log("Internal notification sent to", Object.values(internalRecipients()).join(", "));
     return true;
   } catch (err) {
     console.error("Failed to send internal notification:", err);

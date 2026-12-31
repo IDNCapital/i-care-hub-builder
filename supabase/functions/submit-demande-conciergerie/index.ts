@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@6.9.16";
+import { internalRecipients } from "../_shared/notificationRecipients.ts";
 
 // ═══ IDN OS Webhook — IC-05 added 2026-05-03 ═══
 // See docs/icare-connect/snapshot-pre-icare-connect-2026-05.md for rollback
@@ -394,7 +395,7 @@ Deno.serve(async (req) => {
       }
 
       // ── Email 2 : notification équipe interne
-      const internalEmail = Deno.env.get("INTERNAL_NOTIFICATION_EMAIL") ?? mailFromEmail;
+      const destinataires = internalRecipients();
       const adminUrl = `https://i-ca.re/admin/demandes?id=${demandeId}`;
       const notifHtml = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"></head>
@@ -423,7 +424,7 @@ Deno.serve(async (req) => {
       try {
         await transporter.sendMail({
           from: `"${mailFromName}" <${mailFromEmail}>`,
-          to: internalEmail,
+          ...destinataires,
           replyTo: `"${escapeHtml(cleanPrenom)} ${escapeHtml(cleanNom)}" <${cleanEmail}>`,
           subject: `[I-CA.RE] Nouvelle demande conciergerie — ${cleanPrenom} ${cleanNom}`,
           html: notifHtml,
@@ -434,11 +435,11 @@ Deno.serve(async (req) => {
         await auditEmailFailed(supabase, "échec envoi notification interne conciergerie", {
           error_message: scrubPii(errMsg).slice(0, 500),
           demande_id: demandeId,
-          recipient: maskEmail(internalEmail),
+          recipient: maskEmail(destinataires.to),
           stage: "notification",
         });
         try {
-          await notifyIdnOs(supabase, "submit-demande-conciergerie", "email_failed", "demandes_conciergerie", demandeId, { stage: "notification", error_message: scrubPii(errMsg).slice(0, 300), recipient: maskEmail(internalEmail) });
+          await notifyIdnOs(supabase, "submit-demande-conciergerie", "email_failed", "demandes_conciergerie", demandeId, { stage: "notification", error_message: scrubPii(errMsg).slice(0, 300), recipient: maskEmail(destinataires.to) });
         } catch (_) { /* swallow */ }
       }
     }

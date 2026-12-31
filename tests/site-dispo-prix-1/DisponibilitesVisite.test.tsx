@@ -114,7 +114,7 @@ describe("prix affiches", () => {
     expect(bouscat).toContain("charges comprises (100 €), non assujetti à la TVA");
     expect(bouscat).not.toContain("hors charges");
     const toulouse = texte(screen.getByRole("article", { name: /Toulouse Capitole/ }));
-    expect(toulouse).toContain("Disponible le 01/03/2027");
+    expect(toulouse).toContain("Disponible le 31/03/2027");
     expect(toulouse).toContain("loyer hors charges, non assujetti à la TVA");
     expect(toulouse).not.toContain("Cabinet 3");
     for (const p of ["800", "700", "750"]) expect(toulouse).toContain(`${p} € par mois`);
@@ -135,9 +135,9 @@ describe("prix affiches", () => {
   });
 
   it("P4 la date de releve est une constante et s'affiche sur l'accueil", () => {
-    expect(DATE_RELEVE_DISPONIBILITES).toBe("2026-11-19");
+    expect(DATE_RELEVE_DISPONIBILITES).toBe("2026-12-30");
     monter();
-    expect(texte(document.getElementById("disponibilites"))).toContain("Disponibilités relevées le 19/11/2026");
+    expect(texte(document.getElementById("disponibilites"))).toContain("Disponibilités relevées le 30/12/2026");
   });
 
   it("P5 Chartrons : aucun lot a temps plein, resume sans prix ni infini", () => {

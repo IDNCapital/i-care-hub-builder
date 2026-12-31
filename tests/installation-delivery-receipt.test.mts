@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { after, test } from "node:test";
 import { verifierAcceptationInstallation } from "../supabase/functions/_shared/installationDeliveryReceipt.ts";
-import { CONTACT_MAILBOX } from "../supabase/functions/_shared/notificationRecipients.ts";
+import { CONTACT_MAILBOX, FOUNDER_MAILBOX } from "../supabase/functions/_shared/notificationRecipients.ts";
 
-const principal = "gestion@example.invalid";
+const principal = FOUNDER_MAILBOX;
 const candidat = "candidat@example.invalid";
-const destinataires = { to: principal, cc: CONTACT_MAILBOX };
+const destinataires = { to: CONTACT_MAILBOX, cc: principal };
 const accepte = (...accepted: string[]) => ({ accepted, rejected: [] });
 
 test("nom affiché, casse, doublon et anciennes adresses simples", () => {
