@@ -16,6 +16,7 @@ type Scenario = {
   afterAges?: Record<string, number | null>;
   preserveOldCache?: boolean;
   cacheReadFailure?: boolean;
+  panne?: "google" | "ecriture" | "exception";
 };
 
 function compile(path: URL): string {
@@ -25,7 +26,11 @@ function compile(path: URL): string {
 }
 
 function loadHandler(scenario: Scenario) {
-  const now = Date.now();
+  const now = Date.UTC(2026, 9, 15, 12);
+  class Horloge extends Date {
+    static now() { return now; }
+    constructor(date: string | number = now) { super(date); }
+  }
   const cache = new Map<string, string>();
   for (const id of scenario.places) {
     if (scenario.initialAgeDays !== undefined) {
@@ -44,6 +49,7 @@ function loadHandler(scenario: Scenario) {
       in: (field: string, values: string[]) => { if (field === "place_id") state.ids = values; return query; },
       maybeSingle: async () => ({ data: state.placeId && cache.has(state.placeId) ? { last_updated_at: cache.get(state.placeId) } : null, error: null }),
       upsert: async (row: Record<string, unknown>) => {
+        if (scenario.panne === "ecriture") return { error: { message: secret } };
         if (!scenario.preserveOldCache) cache.set(String(row.place_id), String(row.last_updated_at));
         return { error: null };
       },
@@ -77,7 +83,8 @@ function loadHandler(scenario: Scenario) {
   };
   const fakeFetch = async (url: string) => {
     const id = decodeURIComponent(url.split("/").at(-1) ?? "");
-    if (scenario.failed?.includes(id)) return { ok: false, status: 403, text: async () => `denied ${secret}` };
+    if (scenario.panne === "exception") throw new Error(secret);
+    if (scenario.panne === "google" || scenario.failed?.includes(id)) return { ok: false, status: 403, text: async () => `denied ${secret}` };
     return { ok: true, status: 200, text: async () => JSON.stringify({ rating: 4.5, userRatingCount: 8, reviews: [] }) };
   };
   const modules = new Map<string, any>();
@@ -94,8 +101,8 @@ function loadHandler(scenario: Scenario) {
     throw new Error(`Unexpected module: ${name}`);
   };
   const m = { exports: {} };
-  new Function("require", "module", "exports", "Deno", "fetch", "console", compile(indexPath))(
-    fakeRequire, m, m.exports, Deno, fakeFetch, log,
+  new Function("require", "module", "exports", "Deno", "fetch", "console", "Date", compile(indexPath))(
+    fakeRequire, m, m.exports, Deno, fakeFetch, log, Horloge,
   );
   return { handler: handler!, lines };
 }
@@ -126,7 +133,7 @@ test("one of two failed: partial outcome", async () => {
   const { response, body } = await run({ places: ["p1", "p2"], failed: ["p2"], initialAgeDays: 10 });
   assert.equal(body.success, false);
   assert.equal(body.verdict, "partiel");
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 200);
   assert.equal(body.summary.refreshed, 1);
   assert.equal(body.summary.errors, 1);
 });
@@ -156,7 +163,8 @@ test("one stale cache among two: partial and explicit stale alert", async () => 
   const { response, body, lines } = await run({ places: ["p1", "p2"], initialAgeDays: 10, afterAges: { p1: 0, p2: 8 } });
   assert.equal(body.verdict, "partiel");
   assert.equal(body.summary.cache_stale, 1);
-  assert.equal(response.status, 503);
+  assert.equal(body.success, false);
+  assert.equal(response.status, 200);
   assert.equal(lines.some((line) => line.includes("ALERT stale cache count=1")), true);
 });
 
@@ -171,4 +179,86 @@ test("cache verification failure: failed and no database message disclosure", as
   assert.equal(body.verdict, "echec");
   assert.equal(body.summary.cache_check_error, true);
   assert.equal(response.status, 503);
+});
+
+
+function appelSimule(data: unknown, error: unknown = null) {
+  const cible = new URL("../src/lib/adminAuth.ts", import.meta.url);
+  const admin = { exports: {} as { callAdminFunction?: (name: string, input: unknown) => Promise<unknown> } };
+  const requireDouble = (path: string) => {
+    assert.equal(path, "@/integrations/supabase/client");
+    return { supabase: { functions: { invoke: async () => ({ data, error }) } } };
+  };
+  const stockage = { getItem: () => JSON.stringify({ token: "fixture", exp: Date.now() / 1000 + 60 }) };
+  new Function("require", "module", "exports", "localStorage", compile(cible))(
+    requireDouble, admin, admin.exports, stockage,
+  );
+  return (name = "refresh-google-reviews") => admin.exports.callAdminFunction!(name, {});
+}
+
+test("une fiche en erreur avec un cache frais ne compte pas comme un succès", async () => {
+  const { body, response } = await run({ places: ["a"], failed: ["a"], afterAgeDays: 1 });
+  assert.equal(response.status, 503);
+  assert.equal(body.verdict, "echec");
+  assert.equal(body.summary.errors, 1);
+  assert.equal(body.summary.cache_missing, 0);
+});
+
+test("une date future ne confirme pas le rafraîchissement", async () => {
+  const { body } = await run({ places: ["a"], afterAgeDays: -1 });
+  assert.equal(body.verdict, "echec");
+  assert.equal(body.summary.cache_missing, 1);
+});
+
+test("sept jours exactement sont admis, une milliseconde de plus est périmée", async () => {
+  const limite = await run({ places: ["a"], afterAgeDays: 7 });
+  assert.equal(limite.body.verdict, "ok");
+  const auDela = await run({ places: ["a"], afterAgeDays: 7 + 1 / dayMs });
+  assert.equal(auDela.body.verdict, "echec");
+  assert.equal(auDela.body.summary.cache_stale, 1);
+});
+
+test("corps brut, erreur de stockage et exception restent hors réponse", async () => {
+  for (const panne of ["google", "ecriture", "exception"] as const) {
+    const { body, response } = await run({ places: ["a"], panne });
+    assert.equal(response.status, 503);
+    assert.equal(body.details[0].status, "error");
+    assert.equal(body.details[0].error, {
+      google: "Google Places HTTP 403", ecriture: "Cache write failed", exception: "Refresh failed",
+    }[panne]);
+  }
+});
+
+test("le bouton admin de lot affiche les comptes partiels par la voie d’erreur", async () => {
+  const { body } = await run({ places: ["a", "b"], failed: ["b"] });
+  await assert.rejects(appelSimule(body)(), /partiel.*1 mis à jour.*1 erreur/i);
+  const stale = await run({ places: ["a", "b"], afterAges: { a: 0, b: 9 } });
+  await assert.rejects(appelSimule(stale.body)(), /partiel.*1.*périm/i);
+  const ok = await run({ places: ["a"] });
+  assert.deepEqual(await appelSimule(ok.body)(), ok.body);
+});
+
+test("le bouton individuel garde le motif sûr du corps HTTP 503", async () => {
+  const { body } = await run({ places: ["a"], failed: ["a"] });
+  await assert.rejects(appelSimule(null, { context: Response.json(body, { status: 503 }) })(), /Google Places HTTP 403/);
+  const absent = await run({ places: [] });
+  await assert.rejects(appelSimule(null, { context: Response.json(absent.body, { status: 503 }) })(), /Aucune fiche/);
+});
+
+test("un corps illisible ou étranger ne peut annoncer un succès ni restituer une erreur brute", async () => {
+  const inconnu = { verdict: "echec", success: false, details: [{ status: "error", error: secret }], summary: { errors: 1, total_cibles: 1 } };
+  for (const context of [
+    Response.json(inconnu, { status: 503 }),
+    new Response(secret, { status: 503 }),
+    Response.json({ success: true, verdict: "ok" }, { status: 503 }),
+    Response.json({ error: secret }, { status: 401 }),
+  ]) {
+    await assert.rejects(appelSimule(null, { context })(), (err: Error) => !err.message.includes(secret));
+  }
+  await assert.rejects(appelSimule({ success: false })());
+  await assert.rejects(appelSimule({ success: true, verdict: "partiel" })());
+  await assert.rejects(appelSimule(null)());
+  await assert.rejects(appelSimule(null, { context: Response.json(inconnu, { status: 503 }) })("autre"), /Erreur de l'appel admin/);
+  const autre = { ok: true };
+  assert.deepEqual(await appelSimule(autre)("autre"), autre);
 });

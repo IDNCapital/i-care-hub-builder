@@ -320,8 +320,8 @@ Deno.serve(async (req) => {
   if (evaluation.cache_stale > 0) {
     console.error(`[refresh-google-reviews] ALERT stale cache count=${evaluation.cache_stale}`);
   }
-  // Le client admin interprète tout 2xx comme un succès, même si le bilan est partiel.
-  const httpStatus = evaluation.verdict === "ok" ? 200 : 503;
+  // Le bilan partiel conserve les résultats individuels avec success à false.
+  const httpStatus = evaluation.verdict === "echec" ? 503 : 200;
 
   return new Response(
     JSON.stringify({

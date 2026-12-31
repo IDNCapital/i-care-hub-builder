@@ -297,6 +297,17 @@ function finDeSortie(sortie) {
   return (sortie || "").trim().split(NL).slice(-12).map((l) => `        | ${l}`).join(NL);
 }
 
+// Le bilan des avis est testé avec des doubles, sans service externe.
+const avis = spawnSync(process.execPath, ["--test", "tests/avis-google-verdict.test.mts"], {
+  cwd: RACINE,
+  stdio: "inherit",
+  timeout: 60000,
+});
+if (avis.error || avis.status !== 0) {
+  console.error("Échec des tests du bilan des avis.");
+  process.exit(1);
+}
+
 let rouges = 0;
 for (const cas of CAS) {
   const bac = creerBac();
