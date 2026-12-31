@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { computeAvisGoogleVerdict } from "../_shared/avis_google_verdict.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -68,6 +69,8 @@ type Detail = {
   error?: string;
 };
 
+class SafeRefreshError extends Error {}
+
 async function fetchGooglePlace(placeId: string, apiKey: string) {
   const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
   const resp = await fetch(url, {
@@ -78,11 +81,15 @@ async function fetchGooglePlace(placeId: string, apiKey: string) {
         "id,displayName,rating,userRatingCount,reviews,googleMapsUri",
     },
   });
-  const text = await resp.text();
   if (!resp.ok) {
-    throw new Error(`Google Places ${resp.status}: ${text.slice(0, 200)}`);
+    throw new SafeRefreshError(`Google Places HTTP ${resp.status}`);
   }
-  return JSON.parse(text);
+  const text = await resp.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SafeRefreshError("Google Places invalid response");
+  }
 }
 
 function normalizeReviews(reviews: unknown): Array<Record<string, unknown>> {
@@ -98,7 +105,7 @@ function normalizeReviews(reviews: unknown): Array<Record<string, unknown>> {
 }
 
 async function refreshOne(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   apiKey: string,
   prat: Cible,
   force: boolean,
@@ -112,7 +119,7 @@ async function refreshOne(
         .maybeSingle();
       if (cur?.last_updated_at) {
         const ageMs = Date.now() - new Date(cur.last_updated_at).getTime();
-        if (ageMs < CACHE_TTL_MS) {
+        if (ageMs >= 0 && ageMs < CACHE_TTL_MS) {
           return { slug: prat.slug, source: prat.source, status: "skipped_cache_fresh" };
         }
       }
@@ -136,7 +143,7 @@ async function refreshOne(
     const { error } = await supabase
       .from("avis_google_cache")
       .upsert(row, { onConflict: "place_id" });
-    if (error) throw new Error(`Upsert failed: ${error.message}`);
+    if (error) throw new SafeRefreshError("Cache write failed");
 
     console.log(`[refresh] ${prat.slug} ✓ rating=${row.rating} count=${row.user_ratings_total}`);
     return {
@@ -147,13 +154,17 @@ async function refreshOne(
       count: row.user_ratings_total ?? undefined,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = err instanceof SafeRefreshError ? err.message : "Refresh failed";
     console.error(`[refresh] ${prat.slug} ✗ ${msg}`);
     // Do not erase existing reviews — only annotate the error.
-    await supabase
-      .from("avis_google_cache")
-      .update({ last_error: msg, last_error_at: new Date().toISOString() })
-      .eq("place_id", prat.google_place_id);
+    try {
+      await supabase
+        .from("avis_google_cache")
+        .update({ last_error: msg, last_error_at: new Date().toISOString() })
+        .eq("place_id", prat.google_place_id);
+    } catch {
+      console.error(`[refresh] ${prat.slug} cache error annotation failed`);
+    }
     return { slug: prat.slug, source: prat.source, status: "error", error: msg };
   }
 }
@@ -220,7 +231,7 @@ Deno.serve(async (req) => {
 
   const { data: pratsRaw, error: listErr } = await query;
   if (listErr) {
-    return new Response(JSON.stringify({ error: listErr.message }), {
+    return new Response(JSON.stringify({ error: "Unable to load refresh targets" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -236,7 +247,7 @@ Deno.serve(async (req) => {
 
   const { data: cabsRaw, error: cabErr } = await cabQuery;
   if (cabErr) {
-    return new Response(JSON.stringify({ error: cabErr.message }), {
+    return new Response(JSON.stringify({ error: "Unable to load refresh targets" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -264,6 +275,35 @@ Deno.serve(async (req) => {
     details.push(d);
   }
 
+  // Relire la base après le passage : les détails de traitement ne prouvent pas
+  // que le cache public a effectivement été actualisé.
+  let cacheRows: Array<{ place_id: string; last_updated_at: string | null }> = [];
+  let cacheCheckError = false;
+  if (cibles.length > 0) {
+    try {
+      const { data, error } = await supabase
+        .from("avis_google_cache")
+        .select("place_id,last_updated_at")
+        .in("place_id", cibles.map((c) => c.google_place_id));
+      if (error) cacheCheckError = true;
+      else cacheRows = (data ?? []) as typeof cacheRows;
+    } catch {
+      cacheCheckError = true;
+    }
+  }
+  if (cacheCheckError) console.error("[refresh-google-reviews] cache verification failed");
+  const cacheByPlace = new Map(cacheRows.map((row) => [row.place_id, row.last_updated_at]));
+  const checkedAt = Date.now();
+  const fiches = details.map((detail, i) => {
+    const stamp = cacheByPlace.get(cibles[i].google_place_id);
+    const parsed = stamp ? new Date(stamp).getTime() : NaN;
+    return {
+      status: detail.status,
+      cacheAgeMs: Number.isFinite(parsed) ? checkedAt - parsed : null,
+    };
+  });
+  const evaluation = computeAvisGoogleVerdict(fiches);
+
   const summary = {
     total_cibles: cibles.length,
     total_praticiens: cibles.filter((c) => c.source === "praticien").length,
@@ -271,18 +311,27 @@ Deno.serve(async (req) => {
     refreshed: details.filter((d) => d.status === "refreshed").length,
     skipped_cache_fresh: details.filter((d) => d.status === "skipped_cache_fresh").length,
     errors: details.filter((d) => d.status === "error").length,
+    cache_stale: evaluation.cache_stale,
+    cache_missing: evaluation.cache_missing,
+    cache_check_error: cacheCheckError,
   };
 
   console.log(`[refresh-google-reviews] mode=${mode} ${JSON.stringify(summary)}`);
+  if (evaluation.cache_stale > 0) {
+    console.error(`[refresh-google-reviews] ALERT stale cache count=${evaluation.cache_stale}`);
+  }
+  // Le client admin interprète tout 2xx comme un succès, même si le bilan est partiel.
+  const httpStatus = evaluation.verdict === "ok" ? 200 : 503;
 
   return new Response(
     JSON.stringify({
-      success: true,
+      success: evaluation.verdict === "ok",
+      verdict: evaluation.verdict,
       mode,
       summary,
       details,
       duration_ms: Date.now() - startedAt,
     }),
-    { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    { status: httpStatus, headers: { ...corsHeaders, "Content-Type": "application/json" } },
   );
 });
