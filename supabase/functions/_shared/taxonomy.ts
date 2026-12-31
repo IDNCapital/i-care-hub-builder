@@ -5,7 +5,7 @@
 // quand vous modifiez ce fichier, propagez la même modification dans le miroir
 // ET incrémentez TAXONOMY_VERSION dans les deux fichiers.
 
-export const TAXONOMY_VERSION = "0quater-2026-07-17.1";
+export const TAXONOMY_VERSION = "0quater-2026-12-31.1";
 
 export const SPECIALITY_GROUPS: Record<string, string[]> = {
   "Soin psychique": [
@@ -35,6 +35,8 @@ export const SPECIALITY_GROUPS: Record<string, string[]> = {
     "Breathwork",
     "Fasciathérapie",
     "Fasciathérapie biodynamique",
+    "Kinésiologie",
+    "Yoga",
   ],
   "Pratiques énergétiques": [
     "Reiki",
@@ -172,6 +174,7 @@ export const SYNONYM_MAP: Record<string, string> = {
   "yoga prenatal": "Yoga prénatal",
   "accompagnement perinatal": "Accompagnement périnatal",
   "sage femme": "Sage-femme",
+  "kinesiologue": "Kinésiologie",
 
   // Problématiques
   "troubles de l'attention": "difficultés de concentration",

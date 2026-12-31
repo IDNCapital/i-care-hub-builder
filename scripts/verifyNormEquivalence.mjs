@@ -82,6 +82,8 @@ const LIBELLES_REELS = [
   "Breathwork",
   "Fasciathérapie",
   "Fasciathérapie biodynamique",
+  "Kinésiologie",
+  "Yoga",
   "Pratiques énergétiques",
   "Reiki",
   "Rebirthing",
@@ -192,6 +194,8 @@ const LIBELLES_REELS = [
   "Pey-Berland",
   "Jardin Public",
   "Chartrons",
+  "Le Bouscat",
+  "Toulouse Capitole",
 ];
 
 // ---------------------------------------------------------------------------

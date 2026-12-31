@@ -7,7 +7,7 @@
 
 import { norm } from "./norm.js";
 
-export const TAXONOMY_VERSION = "0quater-2026-07-17.1";
+export const TAXONOMY_VERSION = "0quater-2026-12-31.1";
 
 /**
  * Normalisation utilitaire : minuscules + retrait des diacritiques.
@@ -28,6 +28,8 @@ export const CABINETS_LABEL: Record<string, string> = {
   "i-ca-re-pey-berland": "Pey-Berland",
   "i-ca-re-jardin-public": "Jardin Public",
   "i-ca-re-chartrons": "Chartrons",
+  "i-ca-re-le-bouscat": "Le Bouscat",
+  "i-ca-re-toulouse-capitole": "Toulouse Capitole",
 };
 
 export const SPECIALITY_GROUPS: Record<string, string[]> = {
@@ -58,6 +60,8 @@ export const SPECIALITY_GROUPS: Record<string, string[]> = {
     "Breathwork",
     "Fasciathérapie",
     "Fasciathérapie biodynamique",
+    "Kinésiologie",
+    "Yoga",
   ],
   "Pratiques énergétiques": [
     "Reiki",
@@ -195,6 +199,7 @@ export const SYNONYM_MAP: Record<string, string> = {
   "yoga prenatal": "Yoga prénatal",
   "accompagnement perinatal": "Accompagnement périnatal",
   "sage femme": "Sage-femme",
+  "kinesiologue": "Kinésiologie",
 
   // Problématiques
   "troubles de l'attention": "difficultés de concentration",
