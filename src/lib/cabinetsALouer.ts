@@ -77,12 +77,12 @@ export interface ProfessionCible {
 /**
  * Date du releve des disponibilites et des loyers ci dessous (JJ/MM/AAAA et
  * AAAA-MM-JJ). La source est un RELEVE MANUEL de la base IDN OS (tables
- * project_units et leases) du 19/11/2026, en attendant une lecture en direct :
+ * project_units et leases) du 30/12/2026, en attendant une lecture en direct :
  * tant que ce releve n'est pas rafraichi, les disponibilites affichees sont celles
  * de cette date. Regle de releve : un lot qui porte un bail actif ou « À signer »
  * n'est pas disponible.
  */
-export const DATE_RELEVE_DISPONIBILITES = "2026-11-19";
+export const DATE_RELEVE_DISPONIBILITES = "2026-12-30";
 
 /** Mention de loyer des lots du Bouscat (decision de Nicolas du 02/12/2026) : 100 EUR de charges inclus par bureau. */
 export const MENTION_BOUSCAT_CHARGES_COMPRISES = "charges comprises (100 €), non assujetti à la TVA";
@@ -212,7 +212,7 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
     titreAnnonce: "Cabinets de praticiens aux Chartrons, Bordeaux : temps partiel dès 190 € par mois, aucun cabinet à temps plein disponible",
     seoTitle: "Cabinet à temps partiel aux Chartrons, Bordeaux : dès 190 € par mois | I-CA.RE",
     seoDescription:
-      "Lieu partagé au 20 cours Saint Louis, Bordeaux Chartrons : aucun cabinet à temps plein disponible au 19/11/2026, formules à temps partiel dès 190 € par mois charges comprises. Visite sur rendez vous.",
+      "Lieu partagé au 20 cours Saint Louis, Bordeaux Chartrons : aucun cabinet à temps plein disponible au 30/12/2026, formules à temps partiel dès 190 € par mois charges comprises. Visite sur rendez vous.",
     chapeau:
       "I-CA.RE ouvre aux praticiens indépendants un lieu partagé au 20 cours Saint Louis, 33300 Bordeaux, dans le quartier des Chartrons.",
     pointsCles: [
@@ -220,13 +220,11 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
       "Vous exercez dans un cadre professionnel, aux côtés d'autres praticiens, sans investir dans un local.",
       "Visite sur rendez vous.",
     ],
-    // Releve du 19/11/2026 : Cabinets 1 a 4 occupes, Cabinet 5 (790 EUR) porte un bail
-    // « À signer » a partir du 01/01/2027. Regle : un lot qui porte un bail actif ou a
-    // signer n'est pas affiche disponible. Plus aucun lot a temps plein : le lieu reste
-    // une page (lien existant, prerendu, sitemap) sans cabinet ni prix a temps plein, et
-    // il n'apparait plus sur l'accueil (lieuxAccueil ecarte les lieux sans lot).
+    // Releve du 30/12/2026 : aucun lot propose a temps plein (decision du 30/12/2026). Le
+    // lieu garde sa page et n'apparait pas sur l'accueil (lieuxAccueil ecarte les lieux
+    // sans lot).
     disponibilite:
-      "Aucun cabinet à temps plein disponible au 19/11/2026. Des jours à temps partiel peuvent rester libres : demandez une visite pour connaître les disponibilités.",
+      "Aucun cabinet à temps plein disponible au 30/12/2026. Des jours à temps partiel restent libres : demandez une visite pour connaître les disponibilités.",
     lots: [],
     professions: PROFESSIONS_ANNONCE,
     // Photos reelles prises a la livraison (12/10/2026, commentaire de src/lib/projectImages.ts) et plan.
@@ -309,7 +307,7 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
     titreAnnonce: "Cabinets de praticiens à louer à Toulouse Capitole, ouverture en mars 2027",
     seoTitle: "Cabinet à louer à Toulouse Capitole : 11 à 14 m², de 700 à 800 € | I-CA.RE",
     seoDescription:
-      "Quatre cabinets de praticien à louer au 5 ter rue de Mirepoix, Toulouse Capitole : 11,32 à 14,39 m², de 700 à 800 € par mois hors charges, dès le 01/03/2027.",
+      "Quatre cabinets de praticien à louer au 5 ter rue de Mirepoix, Toulouse Capitole : 11,32 à 14,39 m², de 700 à 800 € par mois hors charges, dès le 31/03/2027.",
     chapeau:
       "I-CA.RE ouvre un lieu partagé au 5 ter rue de Mirepoix, 31000 Toulouse, dans le secteur Capitole. Les cabinets sont en cours d'aménagement ; ouverture en mars 2027.",
     pointsCles: [
@@ -318,17 +316,17 @@ const CABINETS_ARCHIVES: CabinetALouer[] = [
       "Un cadre professionnel partagé avec d'autres praticiens, en centre ville.",
       "Possibilité de réserver dès maintenant le cabinet de votre choix.",
     ],
-    disponibilite: "Quatre cabinets en travaux, disponibles le 01/03/2027.",
+    disponibilite: "Quatre cabinets en travaux, disponibles le 31/03/2027.",
     lots: [
       // project_units 31c1cd7d-59bb-4b24-b003-d90e9ec630a1
-      { libelle: "Cabinet 1", surfaceM2: 14.39, loyerMensuelEur: 800, statut: "en_travaux", disponibleLe: "2027-03-01" },
+      { libelle: "Cabinet 1", surfaceM2: 14.39, loyerMensuelEur: 800, statut: "en_travaux", disponibleLe: "2027-03-31" },
       // project_units e7960eb4-e471-4ede-8680-8e47ec7442fe
-      { libelle: "Cabinet 2", surfaceM2: 11.32, loyerMensuelEur: 700, statut: "en_travaux", disponibleLe: "2027-03-01" },
+      { libelle: "Cabinet 2", surfaceM2: 11.32, loyerMensuelEur: 700, statut: "en_travaux", disponibleLe: "2027-03-31" },
       // Cabinet 3 (project_units b0617f7c, 700 EUR) retire le 19/11/2026 : bail « À signer » a partir du 01/04/2027.
       // project_units 91cf632b-aba2-450f-9bf9-f5bd689ef7af
-      { libelle: "Cabinet 4", surfaceM2: 12.88, loyerMensuelEur: 750, statut: "en_travaux", disponibleLe: "2027-03-01" },
+      { libelle: "Cabinet 4", surfaceM2: 12.88, loyerMensuelEur: 750, statut: "en_travaux", disponibleLe: "2027-03-31" },
       // project_units ab75b442-aac9-4368-b1d1-78883eaa31d0
-      { libelle: "Cabinet 5", surfaceM2: 12.66, loyerMensuelEur: 750, statut: "en_travaux", disponibleLe: "2027-03-01" },
+      { libelle: "Cabinet 5", surfaceM2: 12.66, loyerMensuelEur: 750, statut: "en_travaux", disponibleLe: "2027-03-31" },
     ],
     professions: PROFESSIONS_ANNONCE,
     visuels: visuelsDepuisDepot("i-ca-re-toulouse-capitole", () => ({
