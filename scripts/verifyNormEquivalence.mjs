@@ -84,6 +84,7 @@ const LIBELLES_REELS = [
   "Fasciathérapie biodynamique",
   "Kinésiologie",
   "Yoga",
+  "Diététique et nutrition",
   "Pratiques énergétiques",
   "Reiki",
   "Rebirthing",

@@ -7,7 +7,7 @@
 
 import { norm } from "./norm.js";
 
-export const TAXONOMY_VERSION = "0quater-2026-12-31.1";
+export const TAXONOMY_VERSION = "0quater-2026-12-31.2";
 
 /**
  * Normalisation utilitaire : minuscules + retrait des diacritiques.
@@ -62,6 +62,7 @@ export const SPECIALITY_GROUPS: Record<string, string[]> = {
     "Fasciathérapie biodynamique",
     "Kinésiologie",
     "Yoga",
+    "Diététique et nutrition",
   ],
   "Pratiques énergétiques": [
     "Reiki",
@@ -200,6 +201,13 @@ export const SYNONYM_MAP: Record<string, string> = {
   "accompagnement perinatal": "Accompagnement périnatal",
   "sage femme": "Sage-femme",
   "kinesiologue": "Kinésiologie",
+  "dietetique": "Diététique et nutrition",
+  "dieteticienne": "Diététique et nutrition",
+  "dieteticien": "Diététique et nutrition",
+  "dieteticienne nutritionniste": "Diététique et nutrition",
+  "dieteticien nutritionniste": "Diététique et nutrition",
+  "dieteticienne-nutritionniste": "Diététique et nutrition",
+  "dieteticien-nutritionniste": "Diététique et nutrition",
 
   // Problématiques
   "troubles de l'attention": "difficultés de concentration",
