@@ -58,8 +58,8 @@ export default function InsightsSurface() {
   if (lang === "en") {
     return (
       <InsightArticleTemplate
-        title="What size for a medical or paramedical office | I‑CA.RE"
-        description="From 11 to 18 sqm depending on your profession: realistic minimum areas, the role of shared spaces, oversizing traps and concrete examples by practice type."
+        title="Consultation room size: 11 to 18 sqm by profession | I‑CA.RE"
+        description="How big should a consultation room be? 11 to 13 sqm for a psychologist, 12 to 16 for a speech therapist, 14 to 18 for an osteopath. Sizes by profession."
         path="/en/insights/medical-office-size"
         heroImage={jardinPublicCab1}
         heroImageAlt="Well-designed consultation room, I‑CA.RE Bordeaux"
