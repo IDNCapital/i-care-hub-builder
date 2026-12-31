@@ -46,7 +46,7 @@ function lectures(f, code) {
     vues.push([...colonnes(demande[1]), ...filtres]);
   }
   // Toute autre forme (table passée par variable, conversion de type, jointure) doit être relue à la main.
-  const mentions = code.match(/["'`]praticiens["'`]|\/rest\/v1\/praticiens|\bpraticiens(?:![\w]+)?\s*\([\w,*\s]+\)/g) ?? [];
+  const mentions = code.match(/["'`]praticiens["'`]|\/rest\/v1\/praticiens|\.select\(\s*["'`][^"'`]*\bpraticiens\b/g) ?? [];
   assert.equal(mentions.length, vues.length, `${f} : lecture de praticiens non comprise`);
   return vues;
 }
@@ -69,8 +69,9 @@ test("une lecture non accordée ou non comprise est vue", () => {
   for (const suite of ['.filter("notes_internes", "is", null)', '.gt("date_envoi_preview", 1)', '.or("slug.eq.a,preview_token.eq.b")', '.order("nom").order("genre")'])
     assert.equal(refusees(lectures("x", src(suite))).length, 1, suite);
   assert.equal(refusees(lectures("x", "`${b}/rest/v1/praticiens` + `?select=slug` + `&genre=gt.a&order=nom.asc,notes_internes.desc`;")).length, 2);
-  for (const code of [src(".match({ genre: 1 })"), 'supabase.from("praticiens" as never).select("*");', 'const t = "praticiens";', 'supabase.from("projets").select("slug, praticiens(notes_internes)");'])
+  for (const code of [src(".match({ genre: 1 })"), 'supabase.from("praticiens" as never).select("*");', 'const t = "praticiens";', 'supabase.from("projets").select("slug, praticiens(notes_internes)");', 'supabase.from("projets").select("slug, praticiens(n:notes_internes, projets(slug))");'])
     assert.throws(() => lectures("x", code), code);
+  assert.deepEqual(lectures("x", "const t = \"Les praticiens (ou leurs remplaçants)\";"), []);
 });
 
 const base = "/usr/lib/postgresql";
