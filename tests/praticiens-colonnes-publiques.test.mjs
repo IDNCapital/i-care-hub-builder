@@ -111,14 +111,22 @@ test("la base refuse la note et le jeton, avant et après", { skip: process.env.
       grant select on public.praticiens to anon, authenticated; grant all on public.praticiens to service_role;
       insert into public.praticiens (slug, cabinet_slug, prenom, nom, profession, statut_validation, preview_token, notes_internes) values
         ('x', 'c', 'Alice', 'Essai', 'p', 'validee', 'jeton-a', 'note-a'),
-        ('y', 'c', 'Benoit', 'Essai', 'p', 'brouillon', 'jeton-b', 'note-b');`);
+        ('y', 'c', 'Benoit', 'Essai', 'p', 'brouillon', 'jeton-b', 'note-b');
+      -- Toutes les colonnes remplies : une valeur de trop dans l'aperçu se voit.
+      update public.praticiens set genre = 'X', bio_courte = 'bc', bio_courte_en = 'bce', bio_longue = 'bl', bio_longue_en = 'ble',
+        photo_url = 'ph', lien_rdv = 'rdv', google_place_id = 'pl', google_kgmid = 'kg', google_cid = 'cid', date_envoi_preview = now(),
+        date_validation = now(), tags_extracted_at = now(), tags_bio_hash = 'h', tags_extraction_log = '["journal"]' where nom = 'Essai';`);
     const note = "select notes_internes from public.praticiens";
-    const apercu = "select slug, coalesce(notes_internes, 'vide'), preview_token from public.get_praticien_preview('benoit-essai', 'jeton-b')";
+    const apercu = "select slug, coalesce(notes_internes, 'vide'), coalesce(preview_token, 'vide') from public.get_praticien_preview('benoit-essai', 'jeton-b')";
+    // Colonnes que l'aperçu remplit, et fiche complète en base pour comparer les valeurs.
+    const remplies = "select string_agg(key, ',' order by key) from public.get_praticien_preview('benoit-essai', 'jeton-b') p, jsonb_each(to_jsonb(p)) where value <> 'null'";
+    const valeurs = (source) => `select jsonb_object_agg(key, value order by key) from ${source} p, jsonb_each(to_jsonb(p)) where key in (${[...accordees].map((c) => `'${c}'`).join(", ")})`;
     const publique = `select ${[...accordees].join(", ")} from public.praticiens where statut_validation = 'validee' and actif order by nom`;
     // Avant : le défaut existe bien.
     const avant = () => {
       assert.equal(sous("anon", note).stdout.trim(), "note-a");
       assert.equal(sous("anon", apercu).stdout.trim(), "benoit-essai|note-b|jeton-b");
+      assert.match(sous("anon", remplies).stdout, /tags_extraction_log/);
     };
     avant();
     const definition = () => ok("select md5(pg_get_functiondef('public.get_praticien_preview(text,text)'::regprocedure)), coalesce(obj_description('public.get_praticien_preview(text,text)'::regprocedure), '')");
@@ -135,12 +143,17 @@ test("la base refuse la note et le jeton, avant et après", { skip: process.env.
         const synchro = sous(role, `select ${SYNCHRONISATION.join(", ")} from public.praticiens where statut_validation = 'validee' and actif order by id`);
         assert.equal(synchro.status, 0, synchro.stderr);
         assert.equal(sous(role, "select count(*) from public.praticiens where statut_validation = 'validee' and actif").stdout.trim(), "1");
-        assert.equal(sous(role, apercu).stdout.trim(), "benoit-essai|vide|jeton-b");
+        assert.equal(sous(role, apercu).stdout.trim(), "benoit-essai|vide|vide");
+        assert.equal(sous(role, remplies).stdout.trim(), [...accordees].sort().join(","));
+        assert.equal(sous(role, valeurs("public.get_praticien_preview('benoit-essai', 'jeton-b')")).stdout.trim(), ok(valeurs("(select * from public.praticiens where slug = 'benoit-essai')")));
         assert.equal(sous(role, "select count(*) from public.get_praticien_preview('benoit-essai', 'faux')").stdout.trim(), "0");
       }
       assert.equal(sous("service_role", `${note} order by 1`).stdout.trim(), "note-a\nnote-b");
-      ok("alter table public.praticiens add column if not exists neuve text");
-      refuse("anon", "select neuve from public.praticiens");
+      ok("alter table public.praticiens add column if not exists neuve text; update public.praticiens set neuve = 'secret'");
+      for (const role of ["anon", "authenticated"]) {
+        refuse(role, "select neuve from public.praticiens");
+        assert.equal(sous(role, remplies).stdout.trim(), [...accordees].sort().join(","));
+      }
     }
     ok(lire(`supabase/rollback/${NOM}`));
     avant();
