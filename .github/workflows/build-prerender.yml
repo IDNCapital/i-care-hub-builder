@@ -46,6 +46,9 @@ jobs:
       - name: Verify publication data guards (isolated fixtures)
         run: node tests/run-tests.mjs
 
+      - name: Verify public columns of praticiens (throwaway PostgreSQL)
+        run: node --test tests/praticiens-colonnes-publiques.test.mjs
+
       - name: Install Chromium for Puppeteer
         run: npx puppeteer browsers install chrome
 
