@@ -36,7 +36,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { callAdminFunction } from "@/lib/adminAuth";
+import { callAdminFunction, nombreAvis } from "@/lib/adminAuth";
 import type { AvisCache, Cabinet, Praticien } from "@/pages/admin/AdminPraticiens";
 import { googleMapsPlaceUrl } from "@/lib/google-maps-url";
 import {
@@ -568,10 +568,10 @@ export function PraticienDrawer({
               <span className="inline-flex items-center gap-1 text-muted-foreground">
                 <AlertCircle className="w-3.5 h-3.5" /> Aucun Place ID
               </span>
-            ) : cacheEntry && cacheEntry.rating ? (
+            ) : cacheEntry && (cacheEntry.rating != null || cacheEntry.user_ratings_total === 0) ? (
               <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Cache disponible · {cacheEntry.rating} ★ · {cacheEntry.user_ratings_total ?? 0} avis · MAJ{" "}
+                Cache disponible · {cacheEntry.rating != null && `${cacheEntry.rating} ★ · `}{nombreAvis(cacheEntry.user_ratings_total)} · MAJ{" "}
                 {new Date(cacheEntry.last_updated_at).toLocaleDateString("fr-FR")}
               </span>
             ) : (
@@ -845,7 +845,7 @@ function RefreshGoogleButton({ placeId }: { placeId: string }) {
       const d = res.details?.[0];
       if (d?.status === "refreshed") {
         toast.success(
-          `Avis rafraîchis ✓${d.rating ? `, ${d.rating.toFixed(1)} ★ · ${d.count ?? 0} avis` : ""}`,
+          `Avis rafraîchis ✓ · ${d.rating != null ? `${d.rating.toFixed(1)} ★ · ` : ""}${nombreAvis(d.count)}`,
         );
       } else if (d?.status === "error") {
         toast.error(`Erreur Google : ${d.error ?? "inconnue"}`);
