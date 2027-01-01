@@ -35,7 +35,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { adminLogout, callAdminFunction, getAdminToken } from "@/lib/adminAuth";
+import { adminLogout, callAdminFunction, getAdminToken, nombreAvis } from "@/lib/adminAuth";
 import { PraticienDrawer } from "@/components/admin/PraticienDrawer";
 import { BASE_URL } from "@/lib/siteUrl";
 
@@ -557,10 +557,10 @@ export default function AdminPraticiens() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-xs">
-                              {c && c.rating ? (
+                              {c && (c.rating != null || c.user_ratings_total === 0) ? (
                                 <span className="inline-flex items-center gap-1">
-                                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                                  {c.rating} · {c.user_ratings_total ?? 0}
+                                  {c.rating != null && <><Star className="w-3 h-3 fill-amber-400 text-amber-400" />{c.rating} · </>}
+                                  {nombreAvis(c.user_ratings_total)}
                                 </span>
                               ) : (
                                 <span className="text-muted-foreground">, </span>

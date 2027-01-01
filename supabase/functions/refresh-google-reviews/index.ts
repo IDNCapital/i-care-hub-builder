@@ -126,13 +126,24 @@ async function refreshOne(
     }
 
     const place = await fetchGooglePlace(prat.google_place_id, apiKey);
-    const reviews = normalizeReviews(place?.reviews);
+    // Une réponse 200 seule ne prouve ni l'identité de la fiche ni l'absence d'avis.
+    const count = place?.userRatingCount;
+    const rating = place?.rating;
+    const noReviews = count === 0;
+    const validRating = (n: unknown) => typeof n === "number" && n >= 1 && n <= 5;
+    if (place?.id !== prat.google_place_id ||
+        (count != null && (!Number.isSafeInteger(count) || count < 0)) ||
+        (noReviews ? rating != null : !validRating(rating)) ||
+        (place.reviews != null && (!Array.isArray(place.reviews) ||
+          place.reviews.some((r: { rating?: unknown } | null) => !validRating(r?.rating)))) ||
+        (noReviews && place.reviews?.length)) {
+      throw new SafeRefreshError("Google Places invalid response");
+    }
+    const reviews = normalizeReviews(place.reviews);
     const row = {
       place_id: prat.google_place_id,
-      rating: typeof place?.rating === "number" ? place.rating : null,
-      user_ratings_total:
-        typeof place?.userRatingCount === "number" ? place.userRatingCount : null,
-      reviews,
+      rating: rating ?? null,
+      user_ratings_total: count ?? null,
       google_display_name: place?.displayName?.text ?? null,
       google_url: place?.googleMapsUri ?? null,
       last_updated_at: new Date().toISOString(),
@@ -140,10 +151,21 @@ async function refreshOne(
       last_error_at: null,
     };
 
-    const { error } = await supabase
-      .from("avis_google_cache")
-      .upsert(row, { onConflict: "place_id" });
-    if (error) throw new SafeRefreshError("Cache write failed");
+    if (noReviews || reviews.length > 0) {
+      const { error } = await supabase.from("avis_google_cache")
+        .upsert({ ...row, reviews }, { onConflict: "place_id" });
+      if (error) throw new SafeRefreshError("Cache write failed");
+    } else {
+      // Note seule : ne jamais remplacer le détail des avis d'une fiche existante.
+      const { data, error } = await supabase.from("avis_google_cache")
+        .update(row).eq("place_id", row.place_id).select("place_id").maybeSingle();
+      if (error || (data && data.place_id !== row.place_id)) throw new SafeRefreshError("Cache write failed");
+      if (!data) {
+        // Si un autre passage vient de créer la fiche, conserver sa version.
+        const created = await supabase.from("avis_google_cache").insert({ ...row, reviews: [] });
+        if (created.error) throw new SafeRefreshError("Cache write failed");
+      }
+    }
 
     console.log(`[refresh] ${prat.slug} ✓ rating=${row.rating} count=${row.user_ratings_total}`);
     return {

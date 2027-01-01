@@ -10,6 +10,8 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 type Scenario = {
   places: string[];
+  payload?: unknown;
+  concurrentInsert?: boolean;
   failed?: string[];
   initialAgeDays?: number;
   afterAgeDays?: number;
@@ -37,23 +39,45 @@ function loadHandler(scenario: Scenario) {
       cache.set(id, new Date(now - scenario.initialAgeDays * dayMs).toISOString());
     }
   }
+  const writes: Record<string, unknown>[] = [];
+  const annotations: Record<string, unknown>[] = [];
+  const reviews = new Map<string, unknown>();
+  for (const id of cache.keys()) reviews.set(id, [{ rating: 5 }]);
   const lines: string[] = [];
   const log = { log: (...args: unknown[]) => lines.push(args.join(" ")), error: (...args: unknown[]) => lines.push(args.join(" ")) };
 
   function from(table: string) {
-    const state: { placeId?: string; ids?: string[]; action?: string } = {};
+    const state: { placeId?: string; ids?: string[]; action?: string; patch?: Record<string, unknown> } = {};
+    function write(row: Record<string, unknown>, id: string, method: "update" | "insert" | "upsert") {
+      if (scenario.panne === "ecriture") return { error: { message: secret }, data: null };
+      if (method === "update" && !cache.has(id)) return { data: null, error: null };
+      if (method === "insert" && scenario.concurrentInsert) {
+        cache.set(id, new Date(now).toISOString());
+        reviews.set(id, [{ rating: 3 }]);
+      }
+      if (method === "insert" && cache.has(id)) return { error: { message: secret }, data: null };
+      writes.push(row);
+      if (!scenario.preserveOldCache) {
+        cache.set(id, String(row.last_updated_at));
+        if (method !== "update" || "reviews" in row) reviews.set(id, row.reviews ?? []);
+      }
+      return { data: { place_id: id }, error: null };
+    }
     const query: any = {
       select: () => { state.action = "select"; return query; },
       not: () => query,
       eq: (field: string, value: string) => { if (field === "place_id" || field === "google_place_id") state.placeId = value; return query; },
       in: (field: string, values: string[]) => { if (field === "place_id") state.ids = values; return query; },
-      maybeSingle: async () => ({ data: state.placeId && cache.has(state.placeId) ? { last_updated_at: cache.get(state.placeId) } : null, error: null }),
-      upsert: async (row: Record<string, unknown>) => {
-        if (scenario.panne === "ecriture") return { error: { message: secret } };
-        if (!scenario.preserveOldCache) cache.set(String(row.place_id), String(row.last_updated_at));
-        return { error: null };
+      maybeSingle: async () => state.patch
+        ? write(state.patch, state.placeId!, "update")
+        : { data: state.placeId && cache.has(state.placeId) ? { last_updated_at: cache.get(state.placeId) } : null, error: null },
+      upsert: async (row: Record<string, unknown>) => write(row, String(row.place_id), "upsert"),
+      insert: async (row: Record<string, unknown>) => write(row, String(row.place_id), "insert"),
+      update: (row: Record<string, unknown>) => {
+        if ("last_updated_at" in row) state.patch = row;
+        else annotations.push(row);
+        return query;
       },
-      update: () => query,
       then: (resolve: (value: unknown) => void, reject?: (reason: unknown) => void) => {
         let value: unknown;
         if (table === "praticiens") value = { data: scenario.places.map((id) => ({ slug: id, google_place_id: id })), error: null };
@@ -85,7 +109,7 @@ function loadHandler(scenario: Scenario) {
     const id = decodeURIComponent(url.split("/").at(-1) ?? "");
     if (scenario.panne === "exception") throw new Error(secret);
     if (scenario.panne === "google" || scenario.failed?.includes(id)) return { ok: false, status: 403, text: async () => `denied ${secret}` };
-    return { ok: true, status: 200, text: async () => JSON.stringify({ rating: 4.5, userRatingCount: 8, reviews: [] }) };
+    return { ok: true, status: 200, text: async () => JSON.stringify("payload" in scenario ? scenario.payload : { id, rating: 4.5, userRatingCount: 8, reviews: [] }) };
   };
   const modules = new Map<string, any>();
   const fakeRequire = (name: string) => {
@@ -104,15 +128,15 @@ function loadHandler(scenario: Scenario) {
   new Function("require", "module", "exports", "Deno", "fetch", "console", "Date", compile(indexPath))(
     fakeRequire, m, m.exports, Deno, fakeFetch, log, Horloge,
   );
-  return { handler: handler!, lines };
+  return { handler: handler!, lines, writes, annotations, reviews };
 }
 
 async function run(scenario: Scenario, assertSafe = true) {
-  const { handler, lines } = loadHandler(scenario);
+  const { handler, lines, writes, annotations, reviews } = loadHandler(scenario);
   const response = await handler(new Request("https://invalid.local/refresh", { method: "POST", headers: { "x-cron-token": "local-cron" } }));
   const body: any = await response.json();
   if (assertSafe) assertNoLeaks(body, lines);
-  return { response, body, lines };
+  return { response, body, lines, writes, annotations, reviews };
 }
 
 function assertNoLeaks(body: unknown, lines: string[]) {
@@ -182,9 +206,9 @@ test("cache verification failure: failed and no database message disclosure", as
 });
 
 
-function appelSimule(data: unknown, error: unknown = null) {
+function adminSimule(data: unknown, error: unknown = null) {
   const cible = new URL("../src/lib/adminAuth.ts", import.meta.url);
-  const admin = { exports: {} as { callAdminFunction?: (name: string, input: unknown) => Promise<unknown> } };
+  const admin = { exports: {} as { callAdminFunction?: (name: string, input: unknown) => Promise<unknown>; nombreAvis?: (n: number | null | undefined) => string } };
   const requireDouble = (path: string) => {
     assert.equal(path, "@/integrations/supabase/client");
     return { supabase: { functions: { invoke: async () => ({ data, error }) } } };
@@ -193,7 +217,12 @@ function appelSimule(data: unknown, error: unknown = null) {
   new Function("require", "module", "exports", "localStorage", compile(cible))(
     requireDouble, admin, admin.exports, stockage,
   );
-  return (name = "refresh-google-reviews") => admin.exports.callAdminFunction!(name, {});
+  return admin.exports;
+}
+
+function appelSimule(data: unknown, error: unknown = null) {
+  const admin = adminSimule(data, error);
+  return (name = "refresh-google-reviews") => admin.callAdminFunction!(name, {});
 }
 
 test("une fiche en erreur avec un cache frais ne compte pas comme un succès", async () => {
@@ -261,4 +290,88 @@ test("un corps illisible ou étranger ne peut annoncer un succès ni restituer u
   await assert.rejects(appelSimule(null, { context: Response.json(inconnu, { status: 503 }) })("autre"), /Erreur de l'appel admin/);
   const autre = { ok: true };
   assert.deepEqual(await appelSimule(autre)("autre"), autre);
+});
+
+for (const [nom, payload] of Object.entries({
+  vide: {}, nul: null, tableau: [], sans_identite: { rating: 4 },
+  autre_lieu: { id: secret, rating: 4 }, identite_seule: { id: "p1" },
+  note_invalide: { id: "p1", rating: 9 }, nombre_negatif: { id: "p1", rating: 4, userRatingCount: -1 },
+  incoherent: { id: "p1", userRatingCount: 0, rating: 4 },
+  detail_vide: { id: "p1", rating: 4, reviews: [{}] },
+  detail_incompatible: { id: "p1", userRatingCount: 0, reviews: [{ rating: 4 }] },
+})) {
+  test("réponse 200 non exploitable, garder le cache : " + nom, async () => {
+    const { response, body, writes, annotations } = await run({ places: ["p1"], initialAgeDays: 9, payload });
+    assert.equal(response.status, 503);
+    assert.equal(body.details[0].status, "error");
+    assert.equal(body.details[0].error, "Google Places invalid response");
+    assert.equal(body.summary.cache_stale, 1);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(annotations.map(a => Object.keys(a).sort()), [["last_error", "last_error_at"]]);
+  });
+}
+
+for (const avis of [undefined, [], null]) {
+  test("note sans détail, conserver les avis existants : " + JSON.stringify(avis), async () => {
+    const { body, writes, reviews } = await run({ places: ["p1"], initialAgeDays: 9,
+      payload: { id: "p1", rating: 4, reviews: avis } });
+    assert.equal(body.success, true);
+    assert.equal(writes.length, 1);
+    assert.equal("reviews" in writes[0], false);
+    assert.deepEqual(reviews.get("p1"), [{ rating: 5 }]);
+    assert.equal(writes[0].rating, 4);
+    assert.equal(writes[0].user_ratings_total, null);
+    assert.equal(body.details[0].count, undefined);
+  });
+}
+
+test("note seule sur une nouvelle fiche", async () => {
+  const { body, reviews } = await run({ places: ["p1"], payload: { id: "p1", rating: 4 } });
+  assert.equal(body.success, true);
+  assert.deepEqual(reviews.get("p1"), []);
+});
+
+test("une insertion concurrente avec avis n'est jamais écrasée", async () => {
+  const { body, reviews } = await run({ places: ["p1"], concurrentInsert: true, payload: { id: "p1", rating: 4 } });
+  assert.equal(body.success, false);
+  assert.deepEqual(reviews.get("p1"), [{ rating: 3 }]);
+});
+
+test("un nombre nul explicite remplace les avis antérieurs", async () => {
+  const { body, writes } = await run({ places: ["p1"], initialAgeDays: 9,
+    payload: { id: "p1", userRatingCount: 0 } });
+  assert.equal(body.success, true);
+  assert.deepEqual(writes[0].reviews, []);
+  assert.equal(writes[0].user_ratings_total, 0);
+});
+
+test("une fiche avec avis met à jour le détail", async () => {
+  const { writes } = await run({ places: ["p1"],
+    payload: { id: "p1", rating: 4, userRatingCount: 1, reviews: [{ rating: 4 }] } });
+  assert.equal((writes[0].reviews as { rating: number }[])[0].rating, 4);
+});
+
+test("nombre inconnu et zéro restent distincts en administration", () => {
+  const { nombreAvis } = adminSimule(null);
+  assert.equal(nombreAvis!(null), "nombre d’avis inconnu");
+  assert.equal(nombreAvis!(undefined), "nombre d’avis inconnu");
+  assert.equal(nombreAvis!(0), "0 avis");
+  assert.equal(nombreAvis!(2), "2 avis");
+});
+
+test("une date dans le futur ne dispense pas de relire la fiche", async () => {
+  const { body, writes } = await run({ places: ["p1"], initialAgeDays: -1 });
+  assert.equal(body.summary.refreshed, 1);
+  assert.equal(writes.length, 1);
+});
+
+test("une demande manuelle sans session valable ne lance aucune mise à jour", async () => {
+  const { handler, writes, lines } = loadHandler({ places: ["p1"] });
+  const response = await handler(new Request("https://invalid.local/refresh", {
+    method: "POST", headers: { "x-admin-token": "session-fictive-invalide" },
+    body: JSON.stringify({ place_id: "p1" }),
+  }));
+  assert.equal(response.status, 401);
+  assert.deepEqual(writes, []);
+  assertNoLeaks(await response.json(), lines);
 });

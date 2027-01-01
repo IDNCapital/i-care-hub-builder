@@ -55,6 +55,10 @@ export async function adminLogout(): Promise<void> {
   clearAdminToken();
 }
 
+export function nombreAvis(count: number | null | undefined): string {
+  return count == null ? "nombre d’avis inconnu" : `${count} avis`;
+}
+
 type BilanAvis = {
   success?: boolean;
   verdict?: string;
